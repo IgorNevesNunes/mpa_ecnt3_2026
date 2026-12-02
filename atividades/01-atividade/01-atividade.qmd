@@ -1,7 +1,7 @@
 ---
 title: "Econometria III <br> Atividade 1"
 subtitle: "Introdução ao Modelo de Efeitos Fixos em R"
-author: "SEU NOME"
+author: "Igor Neves Nunes"
 lang: pt-BR
 format:
   html:
@@ -1146,7 +1146,27 @@ econométrico, embora utilizem interfaces computacionais diferentes.
 Utilizando `fixest::feols()` e a base `dados_maia2018`, estime novamente:
 
 1. o modelo com **efeitos fixos de unidade**;
+
+```{r}
+# Modelo com efeitos fixos de unidade
+
+modelo_fe_fixest <- fixest::feols(
+  log(vtotal) ~ log(areatotal) + tempano + precano | munic,
+  data = dados_maia2018
+)
+```
+
+
 2. o modelo com **efeitos fixos de unidade e ano**.
+
+```{r}
+# Modelo com efeitos fixos de unidade e ano
+
+modelo_fe_tw_fixest <- fixest::feols(
+  log(vtotal) ~ log(areatotal) + tempano + precano | munic + ano,
+  data = dados_maia2018
+)
+```
 
 Em ambos os casos, utilize a mesma variável dependente e as mesmas regressoras
 dos modelos estimados anteriormente com `plm`.
@@ -1161,7 +1181,7 @@ O pacote `fixest` também fornece a função `etable()`, que permite organizar o
 resultados de uma ou mais estimações em uma tabela. Depois de estimar os dois
 modelos, apresente-os lado a lado com:
 
-```r
+```{r}
 # Exibe os resultados dos dois modelos em uma única tabela.
 fixest::etable(
   modelo_fe_fixest,
@@ -1182,6 +1202,9 @@ Neste exercício, concentre a comparação **nos coeficientes estimados**. Não
 compare erros-padrão, valores-$p$, número de observações ou outras estatísticas
 apresentadas pelas funções.
 
+**RESPOSTA**
+Sim. Na comparação com os modelos obtidos com utilização do plm, as estimativas
+dos coeficientes foram iguais às obtidas pelo pacote fixest, para as três variáveis
 
 
 ## Referências 

@@ -1,0 +1,317 @@
+---
+title: "Análise GMM em sistema - Comparação em R e Stata"
+
+format:
+  revealjs:
+    theme: simple
+    slide-number: true
+    scrollable: true
+    embed-resources: true
+
+execute:
+  echo: true
+---
+
+
+## **Base de dados e modelo**
+
+- **Fonte**: **`Invest1993`** (Hansen, 2022).
+
+- **Amostra**: 27.566 observações de 1.962 empresas norte-americanas.
+
+- **Período**: 1960–1991.
+
+- **Estrutura**: painel não balanceado.
+
+O objetivo é analisar a persistência do endividamento das empresas.
+
+Variáveis: **`cusip`** (empresa), **`year`** (ano) e **`debta`** (endividamento).
+
+------------------------------------------------------------------------
+
+## GMM em sistema (Blundell–Bond, 1998)
+
+O GMM em sistema busca melhorar a estimação em modelos com elevada persistência, situação em que os níveis defasados podem ser instrumentos pouco informativos nas equações em primeiras diferenças.
+
+O estimador combina dois conjuntos de equações:
+
+- **Em diferenças:** utiliza níveis defasados como instrumentos.
+- **Em níveis:** utiliza diferenças defasadas como instrumentos adicionais.
+
+---
+
+## **Especificação**
+
+$$
+D_{it} = \rho D_{i,t-1} + \alpha_i + \varepsilon_{it},
+$$
+$\rho$ = persistência;
+
+$\alpha_i$ = efeito individual;
+
+$\varepsilon_{it}$ = erro idiossincrático
+
+------------------------------------------------------------------------
+
+## **Calcula o GMM em sistema (Arellano-Bond)**
+
+
+```r
+
+# Estima o modelo AR(1) pelo GMM em sistema de duas etapas.
+modelo_gmm_sis <- plm::pgmm(
+  # Define o regressor defasado e os instrumentos em níveis (defasagens 2 a 6).
+  # O GMM em sistema acrescenta diferenças defasadas como instrumentos.
+  formula = debta ~ lag(debta, 1) | lag(debta, 2:6),
+
+  # Utiliza o painel com os índices de empresa e ano.
+  data = painel_invest,
+
+  # Considera efeitos individuais, sem efeitos adicionais de tempo.
+  effect = "individual",
+
+  # Estima o GMM em duas etapas.
+  model = "twosteps",
+
+  # Combina equações em primeiras diferenças e em níveis.
+  transformation = "ld",
+
+  # Colapsa a matriz de instrumentos para reduzir sua quantidade.
+  collapse = TRUE,
+
+  # Utiliza a matriz de ponderação inicial completa do sistema,
+  # incluindo a covariância entre os blocos de equações.
+  fsm = "full"
+)
+```
+------------------------------------------------------------------------
+
+## **Calcula erros-padrão robustos com correção de Windmeijer (intervalo de confiança assintótico) de 95%.**
+
+```r 
+# Calcula a matriz de covariância robusta com correção de Windmeijer.
+V_gmm_sis <- plm::vcovHC(modelo_gmm_sis)
+
+# Obtém o coeficiente de persistência estimado e seu erro-padrão corrigido.
+rho_gmm_sis <- unname(coef(modelo_gmm_sis)[1])
+ep_gmm_sis <- sqrt(V_gmm_sis[1, 1])
+
+# Calcula a margem de erro para o IC assintótico de 95%.
+# O valor crítico normal é obtido por qnorm(0.975).
+margem_gmm_sis <- qnorm(0.975) * ep_gmm_sis
+
+# Apresenta a estimativa, o erro-padrão e os limites do IC.
+modelsummary::datasummary_df(
+  tibble(
+    Estimativa = rho_gmm_sis,
+    `Erro-padrão` = ep_gmm_sis,
+    `IC inferior (95%)` = rho_gmm_sis - margem_gmm_sis,
+    `IC superior (95%)` = rho_gmm_sis + margem_gmm_sis
+  ),
+  fmt = 4
+)
+```
+
+---
+
+## **Realiza cálculo dos testes de autocorrelação para GMM em sistema**
+
+```r
+# Testes de autocorrelação para  GMM em sistema.
+ar1_sis <- plm::mtest(modelo_gmm_sis, order = 1, vcov = V_gmm_sis)
+ar2_sis <- plm::mtest(modelo_gmm_sis, order = 2, vcov = V_gmm_sis)
+
+```
+
+### **Realiza Teste J de sobreidentificação**
+
+```r
+# Realiza o teste J com a matriz de ponderação da segunda etapa.
+j_sis <- plm::sargan(modelo_gmm_sis, weights = "twosteps")
+```
+
+### **Conta o número de instrumentos**
+
+```r
+# Conta os instrumentos pelas colunas das matrizes de cada modelo.
+instrumentos_sis <- ncol(modelo_gmm_sis$W[[1]])
+
+# Conta as empresas com pelo menos um instrumento não nulo.
+empresas_sis <- modelo_gmm_sis$W |>
+  purrr::map_lgl(~ any(.x != 0)) |>
+  sum()
+```
+
+---
+
+## **Exibe a tabela de diagnósticos**
+
+```r
+# Organiza os valores-p dos testes e as contagens dos dois modelos.
+tabela_diagnosticos <- tibble(
+  Diagnóstico = c(
+    "AR(1): valor-p",
+    "AR(2): valor-p",
+    "Teste J: valor-p",
+    "Número de instrumentos",
+    "Empresas com instrumentos"
+  ),
+  `GMM em sistema` = c(
+    format.pval(c(ar1_sis$p.value, ar2_sis$p.value, j_sis$p.value)),
+    instrumentos_sis,
+    empresas_sis
+  )
+)
+
+# Apresenta os diagnósticos em uma tabela comparativa.
+modelsummary::datasummary_df(tabela_diagnosticos)
+```
+
+---
+
+## **Em stata**
+
+```stata
+* 1. Carregar a base
+use "C:\repositorios\mpa_ecnt3_2026\dados\brutos\Invest1993.dta", clear
+
+* 2. Classifica como painel
+xtset cusip year
+
+* 3. Instala o pacote estout
+ssc install estout, replace
+
+* 4. Estima o GMM e armazena
+
+xtabond2 debta L.debta, ///
+    gmmstyle(debta, laglimits(2 6) collapse) ///
+    twostep robust small
+
+estimates store GMM_SYS
+
+```
+
+---
+
+## Exporta os resultados em LateX
+
+```stata
+* 5. Exporta os resultados para LateX
+
+* Exportar coeficientes, erros-padrão e intervalos de confiança
+esttab GMM_SYS using "resultado_gmm.tex", replace ///
+    booktabs ///
+    cells("b(fmt(4) star) se(fmt(4) par) ci(fmt(4) par)") ///
+    stats(N N_g j ar1p ar2p hansenp sarganp, ///
+    fmt(0 0 0 4 4 4 4) ///
+    labels("Observações" ///
+           "Empresas" ///
+           "Instrumentos" ///
+           "p-valor AR(1)" ///
+           "p-valor AR(2)" ///
+           "p-valor Hansen" ///
+           "p-valor Sargan")) ///
+    title("Resultados do System GMM") ///
+    star(* 0.10 ** 0.05 *** 0.01)
+	
+```
+---
+
+## **Dentro de cells()**:
+
+
+- `b`	Apresenta os coeficientes estimados;
+- `fmt(4)`	Apresenta quatro casas decimais;
+- `star`	Adiciona asteriscos conforme a significância estatística;
+- `se`	Apresenta os erros-padrão;
+- `par`	Coloca os erros-padrão entre parênteses;
+- `ci`	Apresenta os intervalos de confiança.
+
+---
+
+## **Comando stats()**
+
+- `N`	Número de observações.
+- `N_g`	Número de grupos (empresas).
+- `j`	Número de instrumentos.
+- `ar1p`	p-valor do teste AR(1).
+- `ar2p`	p-valor do teste AR(2).
+- `hansenp`	p-valor do teste de Hansen.
+- `sarganp`	p-valor do teste de Sargan.
+
+---
+
+## **Saída do código em LateX**
+
+```r
+\begin{table}[htbp]\centering
+\def\sym#1{\ifmmode^{#1}\else\(^{#1}\)\fi}
+\caption{Resultados do System GMM}
+\begin{tabular}{l*{1}{ccc}}
+\toprule
+            &\multicolumn{3}{c}{(1)}                        \\
+            &\multicolumn{3}{c}{debta}                      \\
+            &           b         &          se&        ci95\\
+\midrule
+L.debta     &      0.6884\sym{***}&    (0.0592)&[0.5724,0.8045]\\
+\_cons      &      0.0879\sym{***}&    (0.0160)&[0.0566,0.1193]\\
+\midrule
+Observações &       25604         &            &            \\
+Empresas    &        1962         &            &            \\
+Instrumentos&           7         &            &            \\
+p-valor AR(1)&      0.0000         &            &            \\
+p-valor AR(2)&      0.1800         &            &            \\
+p-valor Hansen&      0.2110         &            &            \\
+p-valor Sargan&      0.0000         &            &            \\
+\bottomrule
+\end{tabular}
+\end{table}
+```
+---
+
+## Resultados da estimação — GMM em sistemas
+
+**R**
+
+| Variável | Coeficiente | Erro-padrão | IC 95% |
+|:--|--:|--:|:--|
+| L.debta | 0,7123 | 0,0604 | [0,5940; 0,8306] |
+
+\vspace{0.5cm}
+
+**Stata**
+
+| Variável | Coeficiente | Erro-padrão | IC 95% |
+|:--|--:|--:|:--|
+| L.debta | 0,6884 | 0,0592 | [0,5724; 0,8045] |
+
+\vspace{0.2cm}
+
+
+
+---
+
+## Testes de diagnóstico — GMM em sistemas
+
+| Diagnóstico | R | Stata |
+|:--|--:|--:|
+| AR(1): valor-p | 0,0001 | 0,0000 |
+| AR(2): valor-p | 0,2011 | 0,1800 |
+| Teste de Sargan: valor-p | 0,1143 | 0,0000 |
+| Teste de Hansen: valor-p | - | 0,2110 |
+| Número de instrumentos | 6 | 7 |
+
+
+---
+
+## Síntese dos resultados
+
+- Os coeficientes positivos indicam persistência do endividamento empresarial ao longo do tempo.
+- Os testes AR(1) e AR(2) apresentam resultados compatíveis com as condições esperadas para a estimação dinâmica.
+- As estimativas obtidas no R e no Stata são próximas, mas apresentam diferenças na magnitude dos coeficientes e na quantidade de instrumentos.
+
+
+
+
+
+

@@ -1,0 +1,373 @@
+---
+title: "Econometria III <br> Atividade 2"
+subtitle: "Efeitos fixos, efeitos aleatórios e teste de Hausman em R"
+author: "Igor Neves Nunes"
+lang: pt-BR
+format:
+  html:
+    toc: true
+    embed-resources: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+
+# Configura a exibição de números.
+options(digits = 5, scipen = 999)
+
+# Carrega os pacotes necessários à atividade.
+library(tidyverse)
+library(plm)
+library(POE5Rdata)
+
+# carrega os dados nls_panel
+data("nls_panel", package = "POE5Rdata")
+```
+
+
+## Problema empírico
+
+Queremos investigar a relação entre **salários** e características observáveis das trabalhadoras, reconhecendo que características individuais não observadas, como habilidade ou motivação, também podem influenciar os salários.
+
+A variável dependente é `lwage` (logaritmo do salário). Adotaremos **a mesma especificação da Aula 2**:
+
+$$
+\begin{aligned}
+\mathrm{lwage}_{it} ={}& \beta_0 + \beta_1\mathrm{educ}_i
++ \beta_2\mathrm{exper}_{it} + \beta_3\mathrm{exper}_{it}^{2} \\
+&+ \beta_4\mathrm{tenure}_{it} + \beta_5\mathrm{tenure}_{it}^{2}
++ \beta_6\mathrm{black}_i \\
+&+ \beta_7\mathrm{south}_{it} + \beta_8\mathrm{union}_{it}
++ u_i + e_{it}.
+\end{aligned}
+$$
+
+Os índices são `id` (trabalhadora) e `year` (ano). As variáveis `educ` (escolaridade) e `black` (indicadora se a mulher é negra, ou não) são **invariáveis no tempo** neste painel. As variáveis `exper`, `tenure`, `south` e `union` podem variar. Os termos quadráticos de experiência e tempo no emprego devem ser mantidos em todos os modelos em que essas regressoras aparecem.
+
+
+## Questão 1 — Estrutura do painel 
+
+Crie um objeto chamado `nls_painel` com `plm::pdata.frame()`, informando `id` e `year` como índices. Utilize `plm::pdim()` para verificar o número de trabalhadoras, os períodos observados, o total de observações e se o painel é balanceado. Identifique também os anos presentes na base.
+
+```{r}
+# Cria o objeto
+
+nls_painel <- plm::pdata.frame(
+  nls_panel,
+  index = c("id", "year")
+)
+
+# Identifica o número de trabalhadoras, períodos observados, total de observações
+# e balanceamento do painel
+
+plm::pdim(nls_painel)
+
+# Identifica os anos presentes na base
+
+sort(unique(nls_painel$year))
+
+```
+
+**Resposta:** Trata-se de um painel balanceado, com 716 trabalhadoras (unidades),
+5 anos e um total de 3580 observações.
+Os anos são (19) 82, (19) 83, (19) 85, (19) 87 e (19) 88
+
+
+
+## Questão 2 — Variação dentro e entre trabalhadoras
+
+Explique por que os coeficientes de `educ` e `black` não são identificados pelo estimador *within* de efeitos fixos. Como essas variáveis podem contribuir para a estimação por efeitos aleatórios?
+
+**Resposta:** As variáveis `educ` e `black` são invariáveis no tempo, dessa forma
+são eliminadas do modelo pelo estimador *within*, que realiza a subtração das médias
+individuais. Como elas não variam, essa operação de subtração das médias torna essas
+variáveis iguais a zero.
+
+Em efeitos aleatórios, essas variáveis podem ser importantes, pois, em EA, os estimadores
+combinam tanto a variação dentro dos próprios indivíduos (*within*), quanto entre
+indivíduos distintos (*between*); sendo que, dessa forma, as características
+atribuíveis a essas variáveis não são completamente eliminadas.
+
+
+
+## Questão 3 — Estimação e comparação 
+
+Estime os modelos abaixo, salvando os resultados com os nomes indicados:
+
+1. **MQO agrupado:** `modelo_pool`, com `model = "pooling"` e todas as regressoras da especificação.
+
+2. **Modelo de Efeitos Fixos:** `modelo_ef`, com `model = "within"` e as seis regressoras que variam no tempo, incluindo os dois termos quadráticos.
+
+3. **Modelo de Efeitos Aleatórios:** `modelo_ea`, com `model = "random"`, `random.method = "swar"` e todas as regressoras da especificação.
+
+
+::: {.callout-tip}
+## "O que significa `random.method = 'swar'`?"
+
+No pacote `plm`, o argumento `model = "random"` especifica um
+**modelo de efeitos aleatórios**, enquanto `random.method = "swar"`
+define o procedimento utilizado para estimar os **componentes de
+variância do erro composto**.
+
+A opção `"swar"` corresponde ao método de **Swamy–Arora (1972)**,
+que é o **padrão (*default*) do pacote `plm`**. Portanto, não é
+obrigatório especificá-la, mas fazê-lo torna explícito o procedimento
+de estimação utilizado.
+
+**Como funciona o método de Swamy–Arora?**
+
+No modelo de efeitos aleatórios, o erro composto é
+
+$$
+v_{it}=u_i+e_{it},
+$$
+
+em que $u_i$ representa o efeito individual não observado e $e_{it}$
+é o erro idiossincrático.
+
+O método de Swamy–Arora utiliza resultados de regressões auxiliares
+*within* e *between* para estimar, pelo **método dos momentos**, os
+componentes de variância:
+
+- $\sigma_u^2$: variância do efeito individual não observado;
+- $\sigma_e^2$: variância do erro idiossincrático.
+
+Essas estimativas permitem construir a matriz de covariância estimada
+do erro composto e calcular o parâmetro da transformação
+***quasi-demeaning***.
+
+No `plm`, esse parâmetro é denominado **`theta`**, correspondente ao
+$\alpha$ utilizado nos slides da Aula 2.
+
+Com os componentes estimados, o modelo é ajustado por
+**mínimos quadrados generalizados factíveis (FGLS)**.
+
+**Importante:** o método de Swamy–Arora estima os componentes de
+variância, mas **não verifica nem garante a exogeneidade do efeito
+individual**, expressa por
+
+$$
+E(u_i\mid X_i,w_i)=0.
+$$
+
+Portanto, utilizar esse método não elimina possíveis problemas de
+endogeneidade nem garante, por si só, a consistência dos estimadores
+de efeitos aleatórios.
+
+Na Questão 5, você poderá examinar os componentes estimados e
+o parâmetro `theta` utilizando `plm::ercomp(modelo_ea)`.
+
+:::
+
+
+Utilize o objeto `nls_painel` como base nos três modelos. Consulte os coeficientes com `coef()` ou `summary()` e confira com `nobs()` se os três modelos utilizaram o mesmo número de observações. Não altere a amostra nem a especificação adotada na Aula 2.
+
+```{r}
+# MQO agrupado
+
+modelo_pool <- plm::plm(
+  lwage ~ educ + exper + I(exper^2) +
+    tenure + I(tenure^2) + black +
+    south + union,
+  data = nls_painel,
+  model = "pooling"
+)
+
+```
+
+
+```{r}
+# Efeitos fixos
+
+modelo_ef <- plm::plm(
+  lwage ~ exper + I(exper^2) +
+    tenure + I(tenure^2) +
+    south + union,
+  data = nls_painel,
+  model = "within"
+)
+
+```
+
+
+```{r}
+# Efeitos aleatórios por Swamy-Arora
+
+modelo_ea <- plm::plm(
+  lwage ~ educ + exper + I(exper^2) +
+    tenure + I(tenure^2) + black +
+    south + union,
+  data = nls_painel,
+  model = "random",
+  random.method = "swar"
+)
+
+```
+
+
+```{r}
+# Exibe os coeficientes dos três modelos.
+
+coef(modelo_pool)
+coef(modelo_ef)
+coef(modelo_ea)
+
+```
+
+
+
+## Questão 4 — Comparação dos coeficientes
+
+Preencha a tabela com os coeficientes estimados (quatro casas decimais). Você pode recuperar as estimativas com `coef(modelo_pool)`, `coef(modelo_ef)` e `coef(modelo_ea)`. Use `—` quando o 
+coeficiente não for identificado pelo estimador.
+
+| Regressora | MQO agrupado | Efeitos fixos | Efeitos aleatórios |
+|:---|---:|---:|---:|
+| `educ` | 0.0714 | — | 0.0732 |
+| `black` | -0.1167 | — | -0.1167 |
+| `south` | -0.1060 | -0.0163 | -0.0818 |
+| `union` | 0.1322 | 0.0636 | 0.0802 |
+
+**a)** Compare o **sinal e a magnitude** dos coeficientes de `union` e `south` nos três modelos. Interprete-os como associações condicionais com o **log do salário**. O que muda quando tratamos a heterogeneidade individual de maneira diferente?
+
+**Resposta:** Avaliando o efeito das estimativas dos coeficientes de `union` e 
+`south` no modelo sobre o salário, constata-se que: mantendo as demais variáveis
+constantes, a profissional estar sindicalizada representou um aumento de 13,22%
+no salário em MQO agrupado; 6,36% em EF; e 8,02 em EA. Com relação à variável 
+`south`, residir no sul implicou em uma **redução** da remuneração de aproximadamente
+10,60% em MQO agrupado, 1,63% em EF e 8,18% em EA; mantidas as demais variáveis
+constantes. 
+O tratamento da heterogeneidade individual reduz as estimativas dos coeficientes
+em relação ao MQO agrupado, de forma que o efeito expressado nas variáveis 
+`union` e `south` pode estar relacionado a características individuais que
+não estejam incorporadas ao modelo de MQO.
+
+
+**b)** Por que a possibilidade de estimar `educ` e `black` por um modelo de efeitos aleatórios **não garante**, por si só, a consistência dessas estimativas?
+
+**Resposta:** A incorporação das variáveis `educ` e `black` ao modelo, não garante
+a consistência dos efeitos aleatórios pelo fato de que, em relação às hipóteses
+de efeitos fixos, o EA possui uma hipótese adicional, de que a heterogeneidade
+individual não esteja correlacionada com os regressores. Dessa forma, se os efeitos
+individuais não forem exógenos em relação às regressoras, a hipótese é violada e
+o modelo pode ser inconsistente.
+
+
+
+## Questão 5 — Como um modelo de efeitos aleatórios utiliza a estrutura do erro?
+
+Consulte os componentes de variância e o parâmetro `theta` estimados pelo modelo de EA. Em até **três frases**, explique a função da transformação *quasi-demeaning* e por que ela preserva parte da informação *between*.
+
+```{r}
+# Examina os componentes de variância e theta com plm::ercomp()
+
+plm::ercomp(modelo_ea)
+```
+
+**Resposta:** Os resultados mostram que 74% da variância do erro está associada às
+diferenças individuais, e 26% ao erro idiossincrático.A função *quasi-demeaning*
+controla a heterogeneidade individual não observada, subtraindo parte da méddia individual
+de cada observação. Como a subtração é parcial, parte da variação *between* é
+preservada. Neste caso, $\theta$ = 0,744 representa uma subtração de 74,4% da média
+individual.
+
+
+
+## Questão 6 — Teste de Hausman 
+
+Aplique **o teste convencional de Hausman** aos modelos `modelo_ef` e `modelo_ea`, utilizando a função `plm::phtest()`. Informe a estatística do teste, os graus de liberdade e o valor-p. Considere um nível de significância de **5%**.
+
+```{r}
+# Aplique plm::phtest() aos modelos de EF e EA.
+
+teste_hausman <- plm::phtest(modelo_ef, modelo_ea)
+
+# Apresente o resultado do teste.
+
+print(teste_hausman)
+```
+
+**Resposta:** - Estatística qui-quadrado: 20,7;
+- Graus de liberdade: 6;
+- Valor-p: 0,0021.
+
+O valor-p menor que o nível de significância aponta para a rejeição da hipótese 
+nula, de que as diferenças entre os estimadores de EF e EA desaparecem em grandes
+amostras. Dessa forma, considerando que o estimador de EF seja consistente, o 
+teste aponta para a inconsistência de EA.
+
+
+
+## Questão 7 — O que o teste efetivamente compara?
+
+**a)** Formule, com suas palavras, as hipóteses nula e alternativa do teste de Hausman. Quais são os **seis coeficientes comuns** comparados nesta aplicação?
+
+**Resposta:** - Hipótese nula ($H_0$): os estimadores de efeitos fixos e efeitos 
+aleatórios não apresentam diferenças sistemáticas em grandes amostras;
+- Hipótese alternativa ($H_0$): existe uma diferença sistemática entre os estimadores
+em grandes amostras, indicando inconsistência de EA.
+
+Os seis coeficientes comuns são: `exper`, `I(exper^2)`, `tenure`, `I(tenure^2)`,
+`south` e `union`
+
+
+**b)** A rejeição da hipótese nula demonstra que os coeficientes de `educ` e `black` estimados por EA são inconsistentes? Justifique.
+
+**Resposta:** Não. Porque o teste compara apenas coeficientes comuns aos dois modelos.
+Como os componentes individuais são eliminados no processo de estimação de EF,
+eles não são incorporados ao teste.
+
+
+
+## Questão 8 — Avaliação econométrica
+
+Considere a hipótese adicional exigida pelo modelo convencional de efeitos aleatórios:
+
+$$
+E(u_i\mid X_i,w_i)=0.
+$$
+
+**a)** Apresente um exemplo concreto de característica individual **não observada e invariável no tempo** que poderia estar associada a alguma regressora da equação salarial. Explique por que essa associação importa para o modelo de efeitos aleatórios.
+
+**Resposta:** a característica socioeconômica pode ser uma variável associada às
+regressoras da equação. Uma condição econômica prévia mais favorável, pode influenciar
+tanto no nível de educação (`educ`) quanto na experiência profissional (`exper`).
+Essa observação é importante, pois, se a variável socioeconômica for associada
+a algum regressor, a hipótese adicional de EA ($E(u_i\mid X_i,w_i)=0.$) é violada,
+tornando o modelo inconsistente.
+
+
+**b)** O teste de Hausman verifica se o erro idiossincrático é homocedástico ou se apresenta correlação serial? Por que essa limitação importa para a interpretação do **valor-p convencional**?
+
+**Resposta:** Não. O teste de Hausman visa verificar se a heterogeneidade individual
+não observada não está sistematicamente associada às regressoras. Essa limitação
+importa, pois o teste  adota as hipóteses de que os componentes dos erros são
+homocedásticos e que não existe correlação serial. Dessa forma, se tais
+hipóteses forem violadas, a validade do teste pode ser comprometida.
+
+
+
+## Questão 9 — Conclusão da análise
+
+Em **um parágrafo curto**, apresente uma conclusão sobre a aplicação ao painel NLS. Sua resposta deve integrar: (i) uma diferença relevante entre as estimativas dos modelos de EF e EA; (ii) o resultado do teste de Hausman; (iii) a hipótese adicional de exogeneidade do modelo de EA; e (iv) pelo menos uma limitação da interpretação do teste.
+
+Não utilize o valor-p como regra automática de escolha entre modelos. Também não interprete as associações estimadas como efeitos causais sem justificar hipóteses adicionais de identificação.
+
+**Conclusão:** Nas estimativas de EF e EA, a principal diferença obtida nos coeficientes
+foi da variável `south`, que apresentou uma estimativa de -0,016 em EF e -0,081 em
+EA. O *p-valor* apresentado pelo teste de Hausman (0,0021)
+aponta para a rejeição da hipótese nula de que as diferenças entre os estimadores
+de EF e EA desaparecem em grandes amostras; portanto, caso os estimadores de EF
+sejam consistentes, o teste aponta para inconsistência de EA. A hipótese adicional
+de EA assume que o efeito individual não observado não está correlacionado com
+as variáveis explicativas, podendo ser uma das razões da diferença encontrada
+na variável `south`. O teste de Hausman avalia se existem diferenças sistemáticas
+entre os estimadores de EF e EA, entrentanto, não realiza o diagnóstico das variáveis
+que ocasionam tal diferença, bem como não valida as estimativas de EF.
+
+
