@@ -1,0 +1,150 @@
+---
+lang: "pt-BR"
+title: "Avaliação 3 - Respostas"
+subtitle: "Econometria III <br> Mestrado Profissional em Administração"
+author: "Igor Neves Nunes"
+date: 2026-12-07
+date-format: long
+title-block-banner: "#27445C"
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-location: right
+---
+
+## Questões de verdadeiro ou falso (20 pontos)
+
+::: {.callout-tip icon=false}
+## Instruções
+
+Informe a classificação (V ou F) e apresente uma 
+justificativa clara e objetiva para cada questão.
+
+Cada questão vale 2,5 pontos: 1 ponto pela classificação 
+correta e 1,5 ponto pela justificativa adequada.
+:::
+
+### Questão 1
+
+**Classificação:** V
+
+**Justificativa:** A transformação *within* não garante a exogeneidade estrita
+das variáveis do modelo, uma vez que elas eliminam a heterogeneidade individual
+não observada $u_i$, mas não tratam o erro idiossincrático $e_{it}$, que continua
+como fonte de potencial endogeneidade.
+
+
+### Questão 2
+
+**Classificação:** F
+
+**Justificativa:** A exogeneidade do efeito individual é justamente a hipótese
+adicional de efeitos aleatórios em relação aos modelos de efeitos fixos. Ou seja,
+a heterogeneidade individual não observada não pode estar sistematicamente 
+associada às regressoras.
+
+
+### Questão 3
+
+**Classificação:** F
+
+**Justificativa:** O teste de Hausman analisa apenas a validade do estimador de EA
+em relação aos EF, de forma que a rejeição de $H_0$ implique apenas na inadequação
+de EA devido à associação entre a heterogeneidade individual não observada e as
+regressoras. O teste não tem qualquer implicação de causalidade.
+
+
+### Questão 4
+
+**Classificação:** V
+
+**Justificativa:** Uma das premissas da construção dos erros-padrão robustos agrupados
+por unidade é a independência entre empresas. No caso de um choque econômico que
+afete um grupo de empresas e não esteja identificado, os erros das diferentes empresas
+poderão estar correlacionados.
+
+
+### Questão 5
+
+**Classificação:** F
+
+**Justificativa:** Além de apresentar correlação com a variável endógena, o 
+instrumento $z_i$ não deve afetar a variável explicativa $y_i$ diretamente; senão
+por meio da variável explicativa $x_i$; e deve ser não correlacionada com o
+erro do modelo. Essas condições são chamadas, respectivamente de: **relevância**;
+**exclusão** e **exogeneidade**.
+
+
+### Questão 6
+
+**Classificação:** V
+
+**Justificativa:** Na transformação *within*, o modelo elimina a heterogeneidade
+individual não observada $\alpha_i$, entretanto, essa transformação cria um problema
+adicional, oriunda da correlação da variável defasada transformada com o erro transformado.
+A variável dependente defasada transformada torna-se endógena e o modelo tende 
+a subestimar o valor verdadeiro do parâmetro. É o chamado viés de Nickell.
+
+
+### Questão 7
+
+**Classificação:** V
+
+**Justificativa:** O GMM em sistema é particularmente útil em casos de persistência
+elevada e heterogeneidade individual acentuada. As condições de momento adicionais.
+No geral, considera-se que as variações passadas de $y$ devem ser não sistematicamente correlacionadas com os efeitos individuais. Dessa forma, as diferenças defasadas
+são adequadas para instrumentação da equação em níveis.
+
+
+### Questão 8
+
+**Classificação:** F
+
+**Justificativa:** O nível médio não precisa necessariamente ser o mesmo. Segundo
+a hipótese, o que precisa ser igual é a variação temporal dessas variáveis na ausência
+de tratamento
+
+
+
+## Questões de múltipla escolha (10 pontos)
+
+::: {.callout-tip icon=false}
+## Instruções
+
+Informe apenas a letra correspondente à alternativa 
+considerada correta em cada questão.
+
+Cada resposta correta vale 2 pontos.
+:::
+
+| Questão | Alternativa |
+|:-------:|:-----------:|
+| 9       |      C       |
+| 10      |      B       |
+| 11      |      D       |
+| 12      |      B       |
+| 13      |      A       |
+
+
+
+## Questão aberta (4 pontos)
+
+### Questão 14
+
+
+**a) Resposta:**
+
+Variação = Depois (%) - Antes (%)
+
+Empresas beneficiadas (tratamento): 26 - 20 = 6 p.p
+Empresas não beneficiadas (controle): 21 -18: 3 p.p
+
+DiD = 6 - 3 = **3 p.p**
+
+**b) Resposta:** As empresas beneficiadas pelo programa de incentivo fiscal 
+apresentaram um EBTIDA superior às não beneficiadas em 3 p.p, evidenciando o
+benefício do incentivo fiscal. 
+A principal hipótese para uma interpretação causal é a hipótese das tendências
+paralelas, que determina como seria o comportamento dos grupos caso não houvesse
+nenhuma intervenção.
